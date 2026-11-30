@@ -176,6 +176,9 @@ NEWS_COLUMNS = ["story_id", "published_at", "published_date", "event_status", "d
                 "headline_original", "language_name", "article_url", "source_name", "place", "state", "district",
                 "district_lgd_code", "latitude", "longitude"]
 STATUS_RANK = ("new", "suspected", "unclear", "historical")   # an outbreak shows its most serious report
+# City-states whose news reports the city as a whole ("Delhi records 98 dengue cases"), seldom a district: such
+# reports tint the whole city on the map and are listed with each of its districts (their counts stay their own)
+CITY_STATES = ("Delhi", "Chandigarh")
 OTHER_REPORTS_SHOWN = 5                                        # reports listed on an outbreak's card besides the first
 
 
@@ -335,8 +338,8 @@ class IndiaMap(MacroElement):
   .lbl-d.sel { font-size: 12.5px; font-weight: 700; color: #0B2545; }
   .imagery .lbl { color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 0 4px #000; }
   /* a selected district pops out: the rest dims, the district casts a shadow */
-  .leaflet-fill-pane, .leaflet-hatch-pane, .leaflet-halo-pane, .leaflet-alerts-pane { transition: opacity .25s ease; }
-  .has-sel .leaflet-fill-pane, .has-sel .leaflet-hatch-pane, .has-sel .leaflet-halo-pane { opacity: .4; }
+  .leaflet-fill-pane, .leaflet-city-pane, .leaflet-hatch-pane, .leaflet-halo-pane, .leaflet-alerts-pane { transition: opacity .25s ease; }
+  .has-sel .leaflet-fill-pane, .has-sel .leaflet-city-pane, .has-sel .leaflet-hatch-pane, .has-sel .leaflet-halo-pane { opacity: .4; }
   .has-sel .leaflet-alerts-pane { opacity: .35; }
   .has-sel .leaflet-pills-pane { display: none; }
   .leaflet-sel-pane { filter: drop-shadow(0 10px 14px rgba(11,37,69,.45)); }
@@ -405,7 +408,7 @@ class IndiaMap(MacroElement):
   var primary = mode === 'official' ? D.official : D.news;           // shading and dots
   var secondary = mode === 'both' ? D.official : null;              // green squares beside them
   var shades = D.shades[mode === 'official' ? 'official' : 'news'], breaks = D.breaks;
-  [['fill', 350], ['hatch', 352], ['mask', 390], ['halo', 392], ['borders', 395], ['alerts', 396], ['sel', 398],
+  [['fill', 350], ['city', 351], ['hatch', 352], ['mask', 390], ['halo', 392], ['borders', 395], ['alerts', 396], ['sel', 398],
    ['labels', 420], ['pills', 640]].forEach(function (p) {
     map.createPane(p[0]).style.zIndex = p[1];
     if (p[0] !== 'fill' && p[0] !== 'pills') map.getPane(p[0]).style.pointerEvents = 'none';
@@ -413,6 +416,7 @@ class IndiaMap(MacroElement):
   // The island outline is drawn above the mask (it lies at sea); a canvas covers the whole map, so this one takes no
   // mouse events, and an invisible copy among the district fills answers hover and click instead
   var haloCanvas = L.canvas({pane: 'halo', padding: 0.3});
+  var cityCanvas = L.canvas({pane: 'city', padding: 0.3});   // city-wide tint (no mouse events)
   var fillCanvas = L.canvas({pane: 'fill', padding: 0.3}), lineCanvas = L.canvas({pane: 'borders', padding: 0.3});
   var alertCanvas = L.canvas({pane: 'alerts', padding: 0.3});
 
@@ -422,9 +426,8 @@ class IndiaMap(MacroElement):
     }
     return null;
   }
-  function plural(n, word) {   // 'outbreak in the news' -> 'outbreaks in the news'
-    return n + ' ' + (n === 1 ? word : word.replace(/(\\w)( in the news)?$/, '$1s$2'));
-  }
+  function many(word) { return word.replace(/(\\w)( in the news)?$/, '$1s$2'); }   // 'outbreaks in the news'
+  function plural(n, word) { return n + ' ' + (n === 1 ? word : many(word)); }
   var unit = mode === 'official' ? 'IDSP record' : 'outbreak in the news';
 
   // Base: plain (default), terrain or satellite; none of them carries any label
@@ -458,6 +461,13 @@ class IndiaMap(MacroElement):
   var primaryBy = byDistrict(primary.items), secondaryBy = secondary ? byDistrict(secondary.items) : {};
   var districts = {};
   topo.districts.forEach(function (d) { districts[d.dc] = d; });
+  // Reports that name only a state, by state; in a city-state (Delhi) they concern the whole city
+  var stateLabelAt = {}, byState = {};
+  topo.states.forEach(function (s) { stateLabelAt[s.name] = s; });
+  (primary.items || []).forEach(function (it) {
+    if (it.dc === null && stateLabelAt[it.st]) (byState[it.st] = byState[it.st] || []).push(it);
+  });
+  function cityWide(d) { return D.cityStates.indexOf(d.state) >= 0 ? byState[d.state] || [] : []; }
 
   // Panel with the reports of a district or a place
   var panel = L.DomUtil.create('div', 'mp', el);
@@ -482,6 +492,7 @@ class IndiaMap(MacroElement):
     var d = districts[dc], alerts = (mode !== 'official' && D.alerts[dc] && D.alerts[dc].list) || [];
     var body = alerts.map(function (a) { return '<div class="mp-alert">' + a + '</div>'; }).join('');
     body += section(mode === 'official' ? 'Official IDSP records' : 'Outbreaks in the news', primaryBy[dc]);
+    body += section('Across all of ' + d.state + ' (no district named)', cityWide(d));
     if (secondary) body += section('Official IDSP records', secondaryBy[dc]);
     if (!body) body = '<div class="mp-more">Nothing for the current filters.</div>';
     openPanel(d.name, d.state + (d.dc > 0 ? ' · LGD ' + d.dc : ''), body);
@@ -489,7 +500,7 @@ class IndiaMap(MacroElement):
 
   // What hovering a district shows: the count, diseases, alerts and the latest reports
   function districtTip(d) {
-    var c = primary.counts[d.dc], sec = secondary && D.official.counts[d.dc];
+    var c = primary.counts[d.dc], sec = secondary && D.official.counts[d.dc], city = cityWide(d).length;
     var alerts = (mode !== 'official' && D.alerts[d.dc] && D.alerts[d.dc].list) || [];
     var latest = (primaryBy[d.dc] || []).slice(0, 3).map(function (it) {
       return '<div style="margin-top:3px;max-width:300px;white-space:normal;line-height:1.3">· ' + it.h + '</div>';
@@ -497,14 +508,17 @@ class IndiaMap(MacroElement):
     return '<div style="font-weight:700;font-size:13px">' + d.name + '</div>' +
       '<div style="color:#5A687D;margin-bottom:4px">' + d.state + (d.dc > 0 ? ' · LGD ' + d.dc : '') + '</div>' +
       (c ? '<b>' + plural(c.n, unit) + '</b>' + (c.top ? '<div style="color:#5A687D;margin-top:2px">' + c.top +
-           '</div>' : '') : '<span style="color:#5A687D">No ' + unit + 's for the current filters</span>') +
+           '</div>' : '') : '<span style="color:#5A687D">No ' + many(unit) + ' for the current filters</span>') +
+      (city ? '<div style="margin-top:3px;font-weight:600">+ ' + plural(city, 'city-wide ' +
+              (mode === 'official' ? 'record' : 'outbreak')) + ' in ' + d.state + '</div>' : '') +
       (sec ? '<div style="margin-top:3px;color:' + D.officialColour + ';font-weight:600">' +
              plural(sec.n, 'IDSP record') + '</div>' : '') +
       alerts.map(function (a) { return '<div style="margin-top:4px;color:' + D.alertColour + ';font-weight:600">' +
                                        a + '</div>'; }).join('') +
       (latest ? '<div style="margin-top:6px;color:#5A687D;font-size:10.5px;font-weight:700;letter-spacing:.06em;' +
                 'text-transform:uppercase">Latest</div>' + latest : '') +
-      (c || sec ? '<div style="color:#8592A6;margin-top:5px;font-size:11px">Click to see them on the map</div>' : '');
+      (c || sec || city ? '<div style="color:#8592A6;margin-top:5px;font-size:11px">Click to see them on the map</div>'
+                        : '');
   }
 
   // District shading
@@ -534,7 +548,7 @@ class IndiaMap(MacroElement):
       halo.on('click', function (e) {
         L.DomEvent.stopPropagation(e);
         if (selected === d.dc) return;
-        if (c || sec) select(d.dc); else clearSelection();
+        if (c || sec || cityWide(d).length) select(d.dc); else clearSelection();
       });
       fills.addLayer(halo);
     }
@@ -548,10 +562,23 @@ class IndiaMap(MacroElement):
     shape.on('click', function (e) {
       L.DomEvent.stopPropagation(e);
       if (selected === d.dc) return;   // a click inside the open district (between its dots) keeps it open
-      if (c || sec) select(d.dc); else clearSelection();
+      if (c || sec || cityWide(d).length) select(d.dc); else clearSelection();
     });
     fills.addLayer(shape);
     shapes.push(shape);
+  });
+
+  // City-wide reports of a city-state (Delhi): one light tint over the whole city (their number is in the tooltip)
+  var cityTinted = [];
+  D.cityStates.forEach(function (st) {
+    var g = byState[st];
+    if (!g) return;
+    var polys = [];
+    topo.districts.forEach(function (d) { if (d.state === st) polys = polys.concat(rings(d)); });
+    if (!polys.length) return;
+    L.polygon(polys, {renderer: cityCanvas, interactive: false, stroke: false, fillColor: shades[1],
+                      fillOpacity: 0.6}).addTo(map);
+    cityTinted.push(st);
   });
 
   // Both: districts that also have official IDSP records are hatched in green over the news shading
@@ -650,12 +677,7 @@ class IndiaMap(MacroElement):
   }
 
   // Reports that name only a state: a pill under the state's name (from state zoom), not a dot at its centre
-  var statePills = L.layerGroup(), stateLabelAt = {};
-  topo.states.forEach(function (s) { stateLabelAt[s.name] = s; });
-  var byState = {};
-  (primary.items || []).forEach(function (it) {
-    if (it.dc === null && stateLabelAt[it.st]) (byState[it.st] = byState[it.st] || []).push(it);
-  });
+  var statePills = L.layerGroup();
   Object.keys(byState).forEach(function (st) {
     var s = stateLabelAt[st], g = byState[st];
     var text = plural(g.length, 'state-wide ' + (mode === 'official' ? 'record' : 'outbreak'));
@@ -767,6 +789,9 @@ class IndiaMap(MacroElement):
             '<div style="display:flex;gap:2px">' + ramp + '</div>';
     if (mode !== 'official') h += '<div class="mlg-r" style="margin-top:7px"><span style="width:16px;height:11px;' +
         'border:2px solid ' + D.alertColour + ';border-radius:2px"></span>Reports rising (last 7 days)</div>';
+    if (cityTinted.length) h += '<div class="mlg-r"><span style="width:16px;height:12px;border-radius:2px;' +
+        'flex:0 0 auto;background:' + shades[1] + ';opacity:.6"></span>Light tint over ' + cityTinted.join(', ') +
+        ': reports for the whole city, no district named</div>';
     if (secondary) h += '<div class="mlg-r"><span style="width:16px;height:12px;border-radius:2px;flex:0 0 auto;' +
         'background:repeating-linear-gradient(-45deg,' + D.officialColour + ' 0 2px,transparent 2px 5.5px),' +
         shades[1] + '"></span>Green stripes: IDSP records (stripes alone: IDSP records, no news)</div>';
@@ -851,7 +876,7 @@ def build_map(news: list[dict], official: list[dict], news_counts: dict, officia
     topo["districts"] = [{**d, "name": html.escape(d["name"]), "state": html.escape(d["state"])}
                          for d in topo["districts"]]
     data = {
-        "topo": topo, "mode": mode, "select": select, "halos": halos,
+        "topo": topo, "mode": mode, "select": select, "halos": halos, "cityStates": list(CITY_STATES),
         "news": {"items": [{k: v for k, v in i.items() if k != "ds"} for i in news] if mode != "official" else [],
                  "counts": news_counts},
         "official": {"items": official if mode != "news" else [], "counts": official_counts},
