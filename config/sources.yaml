@@ -235,6 +235,15 @@ sources:
       - https://odishatv.in/webcontent-sitemap.xml
     archive_child_pattern: '/sitemap_\d{4}-\d{2}-\d{2}\.xml$'
 
+  - name: Prameya   # the English edition of the Odia daily (was listed as an Odia source)
+    enabled: true
+    domain: www.prameyanews.com
+    rss:
+      - https://www.prameyanews.com/feed
+    archive_sitemaps:   # one sitemap per month
+      - https://www.prameyanews.com/sitemap.xml
+    archive_child_pattern: '/sitemaps/posts-\d{4}-\d{2}\.xml$'
+
   - name: The Sentinel
     enabled: true
     domain: www.sentinelassam.com
@@ -291,6 +300,78 @@ sources:
       - https://tripuratimes.com/news-sitemap.xml
     archive_sitemaps:   # articles of about the last month (URLs only)
       - https://tripuratimes.com/sitemap.xml
+
+  # Local papers of states and UTs with little coverage (added November 2026). Most offer a feed of only their
+  # latest 10 articles, which a run every 30 minutes keeps up with.
+  - name: Greater Kashmir   # Jammu and Kashmir
+    enabled: true
+    domain: www.greaterkashmir.com
+    rss:
+      - https://www.greaterkashmir.com/feed
+    sitemaps:
+      - https://www.greaterkashmir.com/news-sitemap.xml
+
+  - name: Daily Excelsior   # Jammu and Kashmir
+    enabled: true
+    domain: www.dailyexcelsior.com
+    sitemaps:
+      - https://www.dailyexcelsior.com/sitemap-news.xml
+
+  - name: Kashmir Observer   # Jammu and Kashmir
+    enabled: true
+    domain: kashmirobserver.net
+    rss:
+      - https://kashmirobserver.net/feed
+
+  - name: Highland Post   # Meghalaya
+    enabled: true
+    domain: highlandpost.com
+    rss:
+      - https://highlandpost.com/feed
+
+  - name: Sikkim Chronicle   # Sikkim
+    enabled: true
+    domain: thesikkimchronicle.com
+    rss:
+      - https://thesikkimchronicle.com/feed
+
+  - name: Tripura Chronicle   # Tripura
+    enabled: true
+    domain: tripurachronicle.in
+    rss:
+      - https://tripurachronicle.in/feed
+
+  - name: Andaman Sheekha   # Andaman and Nicobar Islands
+    enabled: true
+    domain: www.andamansheekha.com
+    rss:
+      - https://www.andamansheekha.com/feed
+
+  - name: Andaman Chronicle   # Andaman and Nicobar Islands
+    enabled: true
+    domain: andamanchronicle.net
+    rss:
+      - https://andamanchronicle.net/feed
+
+  - name: Navhind Times   # Goa
+    enabled: true
+    domain: www.navhindtimes.in
+    rss:
+      - https://www.navhindtimes.in/feed
+
+  - name: Herald Goa   # Goa (its news sitemap stopped in September 2026)
+    enabled: true
+    domain: www.heraldgoa.in
+    rss:
+      - https://www.heraldgoa.in/feed
+
+  - name: Star of Mysore   # Karnataka
+    enabled: true
+    domain: starofmysore.com
+    rss:
+      - https://starofmysore.com/feed
+    sitemaps:
+      - https://starofmysore.com/news-sitemap.xml
 
 # Official surveillance reports, stored separately from news (table official_reports) and shown as
 # their own map layer. IDSP weekly outbreak reports are PDFs published by NCDC about two months after

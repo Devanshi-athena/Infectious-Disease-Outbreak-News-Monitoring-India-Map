@@ -8,7 +8,7 @@ Collection, classification and translation run locally in Python with open-sourc
 
 ## What it does
 
-1. Every 30 minutes it reads RSS feeds and news sitemaps (and topic pages at most every 3 hours) from 22 English and 113 Indian-language news sites, and keeps only articles that mention a monitored disease. Articles in Indian languages are translated to English.
+1. Every 30 minutes it reads RSS feeds and news sitemaps (and topic pages at most every 3 hours) from 34 English and 115 Indian-language news sites, and keeps only articles that mention a monitored disease. Articles in Indian languages are translated to English.
 2. For each article it stores the headline, source, publication date, URL and text, and records which disease keywords matched.
 3. A rule-based classifier decides whether the article reports an outbreak (or a public-health response to one), and whether the report is new, suspected or historical.
 4. The outbreak location is resolved to state, district or town, ignoring things like the newspaper's dateline, and given its official LGD code.
@@ -134,26 +134,38 @@ English regional papers, added for states the national papers cover thinly:
 | Nagaland Post | Nagaland | ✓ | — | — | |
 | Eastern Mirror | Nagaland | — | ✓ | — | |
 | Tripura Times | Tripura | ✓ | ✓ | about a month | |
+| Prameya | Odisha | ✓ | — | monthly | English edition of the Odia daily |
+| Greater Kashmir | Jammu and Kashmir | ✓ | ✓ | — | |
+| Daily Excelsior | Jammu and Kashmir | — | ✓ | — | |
+| Kashmir Observer | Jammu and Kashmir | ✓ | — | — | |
+| Highland Post | Meghalaya | ✓ | — | — | |
+| Sikkim Chronicle | Sikkim | ✓ | — | — | |
+| Tripura Chronicle | Tripura | ✓ | — | — | |
+| Andaman Sheekha | Andaman and Nicobar | ✓ | — | — | |
+| Andaman Chronicle | Andaman and Nicobar | ✓ | — | — | |
+| Navhind Times | Goa | ✓ | — | — | |
+| Herald Goa | Goa | ✓ | — | — | Its news sitemap stopped in September 2026 |
+| Star of Mysore | Karnataka | ✓ | ✓ | — | |
 
-Arunachal Times and Imphal Free Press were checked but have no feed or sitemap; The Hills Times is no longer updated.
+Most of the regional papers offer a feed of only their latest 10 articles, which the 30-minute schedule keeps up with. Arunachal Times, Imphal Free Press, The Sangai Express, Sikkim Express, Tripurainfo and Reach Ladakh were checked but have no feed or news sitemap; The Meghalayan's robots.txt could not be read; The Hills Times and Himachal Watcher are no longer updated.
 
 Sources can be added, paused (`enabled: false`) or removed in `config/sources.yaml` (English) and `config/regional_sources.yaml` (Indian languages). A new source is backfilled over 45 days on the next scheduled run, as far as its archive sitemaps and topic pages allow; a source with only a feed or news sitemap starts from its last ~48 hours.
 
 ### Indian-language news sites
 
-113 sites in 12 languages, in `config/regional_sources.yaml`. They are read through their news sitemaps and RSS feeds (no topic pages), and every one was checked live before it was added. Where a site splits its news sitemap into parts (Dainik Bhaskar has about 26, covering every district edition), all parts are read. The 22 ETV Bharat editions (21 state editions and the national Urdu edition), Patrika, Navbharat Times and Live Hindustan also publish archive sitemaps (daily or monthly), which give them a full 45-day backfill.
+115 sites in 12 languages, in `config/regional_sources.yaml`. They are read through their news sitemaps and RSS feeds (no topic pages), and every one was checked live before it was added. Where a site splits its news sitemap into parts (Dainik Bhaskar has about 26, covering every district edition), all parts are read. The 22 ETV Bharat editions (21 state editions and the national Urdu edition), Patrika, Navbharat Times and Live Hindustan also publish archive sitemaps (daily or monthly), which give them a full 45-day backfill.
 
 | Language | Sites | Sources |
 |---|---|---|
-| Hindi | 15 | Dainik Bhaskar, Dainik Jagran, Amar Ujala, Live Hindustan, Patrika, Navbharat Times, Prabhat Khabar, Naidunia, ETV Bharat (10 states), NDTV India, Aaj Tak, News18 Hindi, ABP Live, TV9 Bharatvarsh, Jansatta |
+| Hindi | 17 | Dainik Bhaskar, Dainik Jagran, Amar Ujala, Live Hindustan, Patrika, Navbharat Times, Prabhat Khabar, Naidunia, ETV Bharat (10 states), NDTV India, Aaj Tak, News18 Hindi, ABP Live, TV9 Bharatvarsh, Jansatta, Haribhoomi, Lalluram (Chhattisgarh) |
 | Marathi | 12 | Lokmat, Loksatta, Maharashtra Times, Sakal, Divya Marathi, Pudhari, ETV Bharat, ABP Majha, TV9 Marathi, News18 Lokmat, Saam TV, Lokshahi |
 | Bengali | 8 | Bartaman, Sangbad Pratidin, Ei Samay, ETV Bharat, ABP Ananda, News18 Bangla, TV9 Bangla, Uttarbanga Sambad |
 | Telugu | 12 | Eenadu, Sakshi, Andhra Jyothy, Namasthe Telangana, ETV Bharat (Andhra Pradesh, Telangana), TV9 Telugu, NTV, Samayam Telugu, ABP Desam, News18 Telugu, Asianet News Telugu |
 | Tamil | 13 | Daily Thanthi, Dinamalar, Dinakaran, Dinamani, Hindu Tamil Thisai, Maalaimalar, ETV Bharat, Vikatan, Puthiya Thalaimurai, News18 Tamil, Samayam Tamil, ABP Nadu, OneIndia Tamil |
 | Gujarati | 8 | Divya Bhaskar, Gujarat Samachar, ETV Bharat, Indian Express Gujarati, TV9 Gujarati, GSTV, I Am Gujarat, News18 Gujarati |
 | Urdu | 3 | ETV Bharat, News18 Urdu, Qaumi Awaz |
-| Kannada | 9 | Prajavani, Vijay Karnataka, Kannada Prabha, Vijayavani, ETV Bharat, TV9 Kannada, Public TV, Asianet Suvarna News, News18 Kannada |
-| Odia | 7 | Sambad, Dharitri, Prameya (its feed is in English), ETV Bharat, Kanak News, News18 Odia, Argus News |
+| Kannada | 10 | Prajavani, Vijay Karnataka, Kannada Prabha, Vijayavani, ETV Bharat, TV9 Kannada, Public TV, Asianet Suvarna News, News18 Kannada, Udayavani |
+| Odia | 6 | Sambad, Dharitri, ETV Bharat, Kanak News, News18 Odia, Argus News (Prameya's site is in English: listed with the English papers) |
 | Malayalam | 16 | Malayala Manorama, Mathrubhumi, Madhyamam, Kerala Kaumudi, Deshabhimani, Asianet News, ETV Bharat, Mangalam, Suprabhaatham, Janmabhumi, Samakalika Malayalam, 24 News, MediaOne, Reporter Live, News18 Malayalam, Samayam Malayalam |
 | Punjabi | 6 | Punjabi Jagran, Jagbani, Punjabi Tribune, ETV Bharat, ABP Sanjha, News18 Punjab |
 | Assamese | 4 | Asomiya Pratidin, ETV Bharat, News18 Assam, DY365 |

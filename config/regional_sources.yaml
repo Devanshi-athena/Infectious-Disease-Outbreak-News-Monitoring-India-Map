@@ -5,7 +5,7 @@
 # robots.txt is checked before every request.
 
 sources:
-  # ---------------------------------------------------------------- Hindi (15)
+  # ---------------------------------------------------------------- Hindi (17)
   - name: Dainik Bhaskar
     language: hi
     domain: www.bhaskar.com
@@ -135,6 +135,20 @@ sources:
     domain: www.jansatta.com
     sitemaps:
       - https://www.jansatta.com/news-sitemap.xml
+
+  - name: Haribhoomi   # Chhattisgarh, Madhya Pradesh, Haryana (added November 2026)
+    language: hi
+    domain: www.haribhoomi.com
+    rss:
+      - https://www.haribhoomi.com/feed
+    sitemaps:
+      - https://www.haribhoomi.com/sitemap-news.xml
+
+  - name: Lalluram   # Chhattisgarh (added November 2026; a feed of its latest 10 articles)
+    language: hi
+    domain: lalluram.com
+    rss:
+      - https://lalluram.com/feed
 
   # ---------------------------------------------------------------- Gujarati (8)
   - name: Divya Bhaskar
@@ -556,7 +570,7 @@ sources:
     sitemaps:
       - https://www.qaumiawaz.com/news_sitemap.xml
 
-  # ---------------------------------------------------------------- Kannada (9)
+  # ---------------------------------------------------------------- Kannada (10)
   - name: Prajavani
     language: kn
     domain: www.prajavani.net
@@ -627,7 +641,13 @@ sources:
     rss:
       - https://kannada.news18.com/commonfeeds/v1/kan/rss/latest.xml
 
-  # ---------------------------------------------------------------- Odia (7)
+  - name: Udayavani   # added November 2026
+    language: kn
+    domain: www.udayavani.com
+    sitemaps:
+      - https://www.udayavani.com/news-sitemap.xml
+
+  # ---------------------------------------------------------------- Odia (6)
   - name: Sambad
     language: or
     domain: sambad.in
@@ -641,12 +661,6 @@ sources:
     domain: www.dharitri.com
     rss:
       - https://www.dharitri.com/feed/
-
-  - name: Prameya
-    language: or
-    domain: www.prameyanews.com
-    rss:
-      - https://www.prameyanews.com/feed
 
   - name: ETV Bharat Odia
     language: or
@@ -802,8 +816,8 @@ sources:
   - name: Punjabi Tribune
     language: pa
     domain: www.punjabitribuneonline.com
-    sitemaps:
-      - https://www.punjabitribuneonline.com/sitemap/category/9/sitemap.xml
+    sitemaps:   # the news sitemap: every recent article with its title (a category sitemap has no titles)
+      - https://www.punjabitribuneonline.com/sitemap-news.xml
 
   - name: ETV Bharat Punjabi
     language: pa
