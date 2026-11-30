@@ -98,6 +98,10 @@ DATELINE = re.compile(
     r"^\s*(?P<place>[A-Z][A-Za-z.' -]{1,40}?)\s*(?:\[India\])?\s*"
     r"(?:,\s*(?:[A-Z][a-z]{2,9}\.?\s+\d{1,2}|\d{1,2}\s+[A-Z][a-z]{2,9})(?:,?\s*\d{4})?)?\s*"
     r"(?:\((?:PTI|IANS|ANI|UNI|Reuters|AFP|AP|IANSlife|HT|TNN)\))?\s*[:\-–—]\s+")
+# A headline about India as a whole: "India records 80% decline in malaria", "Malaria: India's progress",
+# "What it means for India", "nationwide". ("Indian" alone is not enough: "Indian student dies in ...".)
+NATIONAL_HEADLINE = re.compile(r"\b(India|India['’]s|nationwide|countrywide|across the country|all over the country)\b",
+                               re.I)
 BYLINE = re.compile(r"^\s*(By\s|Written by|Express News Service|TNN\b|HT Correspondent|Our Correspondent|"
                     r"Staff Reporter|Special Correspondent|FPJ News Service|DC Correspondent)", re.I)
 
@@ -507,6 +511,12 @@ class LocationResolver:
             return result
         result.country = "India"
         result.candidates = self._candidate_summary(indian)
+        # A headline about India as a whole that names no place in India: a national report, not one of the place
+        # the text happens to mention (the President's or ICMR's venue, a ministry in New Delhi, an example state)
+        if NATIONAL_HEADLINE.search(headline) and not any(m.sentence == 0 and m.places for m in indian):
+            result.level, result.confidence = "country", "medium"
+            result.reasons.append("headline about India as a whole: national report")
+            return result
 
         ranked = sorted(self._state_weights(indian).items(), key=lambda kv: -kv[1])
         if not ranked or ranked[0][1] == 0:

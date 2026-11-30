@@ -227,3 +227,20 @@ def test_a_name_followed_by_district_is_the_district(resolver):
 def test_abbreviation_in_a_title_case_headline(resolver):
     r = locate(resolver, "AP Steps Up Dengue Surveillance As Rain Raises Infection Risk")
     assert r.state == "Andhra Pradesh"
+
+
+@pytest.mark.parametrize("headline, text, expected", [
+    # about India as a whole: national, not the venue the text names
+    ("India records nearly 80% decline in malaria cases: President",
+     "President Murmu inaugurated the ICMR-NIMR celebrations in New Delhi. Cases fell in Odisha.", (None, None)),
+    ("Plague scare in Russia: What it means for India", "Doctors in New Delhi said the risk is low.", (None, None)),
+    # a headline that also names a place keeps it
+    ("Kerala reports Nipah case; India on alert", "A Nipah case was confirmed in Kozhikode district.", "Kerala"),
+    ("Indian student dies of dengue in Pune", "A student died of dengue in Pune.", "Maharashtra"),
+])
+def test_headline_about_india_as_a_whole_is_national(resolver, headline, text, expected):
+    r = locate(resolver, headline, text)
+    if expected == (None, None):
+        assert (r.country, r.level, r.state) == ("India", "country", None)
+    else:
+        assert r.state == expected
