@@ -8,13 +8,37 @@ Collection, classification and translation run locally in Python with open-sourc
 
 ## What it does
 
-1. Every 30 minutes it reads RSS feeds and news sitemaps (and topic pages at most every 3 hours) from 34 English and 115 Indian-language news sites, and keeps only articles that mention a monitored disease. Articles in Indian languages are translated to English.
-2. For each article it stores the headline, source, publication date, URL and text, and records which disease keywords matched.
-3. A rule-based classifier decides whether the article reports an outbreak (or a public-health response to one), and whether the report is new, suspected or historical.
-4. The outbreak location is resolved to state, district or town, ignoring things like the newspaper's dateline, and given its official LGD code.
-5. The dashboard shows the reports on a map of India, with alerts for rising or newly reported diseases, reports grouped into outbreaks, filters, an article list, and a column where you can mark articles relevant or irrelevant.
+1. **Collect.** Every 30 minutes it reads RSS feeds and news sitemaps (and topic pages at most every 3 hours) from 34 English and 115 Indian-language news sites. Only articles that mention a monitored disease are downloaded; for Indian-language sites this check is made in the original language, with the disease names in that language.
+2. **Translate.** Indian-language articles that pass the check are translated to English offline with IndicTrans2 (the headline and the sentences that matter), so every later step works the same way for all languages.
+3. **Store.** For each article it stores the headline, source, publication date, URL and text (and, for translated articles, the original headline and text), records which disease keywords matched, and groups copies of the same story from different publishers.
+4. **Classify.** A rule-based classifier decides whether the article reports an outbreak (or a public-health response to one), and whether the report is new, suspected or historical.
+5. **Locate.** The outbreak location is resolved to state, district or town, ignoring things like the newspaper's dateline, and given its official LGD code.
+6. **Official reports.** The weekly IDSP outbreak reports published by NCDC are read from their PDFs and stored next to the news.
+7. **Show.** The dashboard shows the reports on a Survey of India map of India, grouped into outbreaks (the same disease in the same district in the same week), with alerts for rising or newly reported diseases, filters, an article list, and a column where you can mark articles relevant or irrelevant.
+
+```
+news sites ──► disease check ──► download ──► translate ──► tag, classify ──► locate + LGD code ──► database ──► dashboard
+ (RSS, sitemaps)  (original language)        (Indian languages)                                     ▲
+NCDC weekly PDFs ──► read tables ──► map disease and district ───────────────────────────────────────┘
+```
 
 Diseases, keywords and sources are all in YAML files under `config/`, so they can be changed without touching the code.
+
+### Technology
+
+| Part | Used |
+|---|---|
+| Language | Python 3.12 |
+| Collection | requests, feedparser, BeautifulSoup and lxml (feeds and sitemaps), Trafilatura (article text), APScheduler (every 30 minutes) |
+| Translation | IndicTrans2 (AI4Bharat) with PyTorch and Transformers, on the processor (no GPU needed) |
+| Classification and location | spaCy (sentences and place names), rule lists in YAML, rapidfuzz (near-duplicate headlines) |
+| Official reports | pdfplumber (tables in the NCDC PDFs) |
+| Storage | SQLite through SQLAlchemy (can move to PostgreSQL) |
+| Map boundaries | Survey of India district shapefile, read with pyshp |
+| Dashboard | Streamlit, with a Leaflet map through folium |
+| Tests | pytest (220 tests) |
+
+All of it is open source. No paid APIs and no large language models are used.
 
 ## Quick start (Windows)
 
@@ -281,6 +305,19 @@ Each article stores the place in its own words, the level, a confidence (high/me
 
 LGD still lists many city areas as villages (Hadapsar in Pune), and the same village name often occurs in a neighbouring district, so most localities in the news get no village code. The codes are stored on articles and official IDSP records and shown in the article register and the map popups.
 
+### Map boundaries and coordinates
+
+- **Boundaries.** India's outline and the state and district boundaries come from the **Survey of India** Administrative Boundary Database (district level, 1:1 million), so the whole of Jammu and Kashmir and Ladakh is shown as part of India. No OpenStreetMap tiles or boundaries are used. Each SOI district carries its LGD district code, which links it directly to the LGD codes on the articles; 731 districts are linked this way.
+- **Coordinates.** The SOI file is in a Lambert Conformal Conic projection (the one SOI uses for India). It is converted once to latitude and longitude on WGS 84 (EPSG:4326), which is how all places, articles and official records are stored. The map is drawn in Web Mercator (EPSG:3857), as all web maps are; the conversion is done by the map library.
+- **Shapes with several parts.** A district made of several pieces (islands, coastal districts, enclaves) is kept as one district with all its parts, and every part is drawn, shaded and clickable. Boundaries are simplified for the web, with a finer simplification for small islands so none of them disappears. Areas that SOI marks as disputed between states are shown as part of India but in no district.
+- **India outline.** The area outside India is covered using the same district shapes, so the border and the district shading always line up exactly.
+
+The boundaries are rebuilt with `python -m outbreak_monitor.boundaries` and stored in `reference/india_districts.json`.
+
+### Outbreaks and alerts
+
+Several news reports usually describe the same outbreak. The dashboard groups relevant reports into one **outbreak** when they have the same disease, the same district (or, when no district is named, the same state) and fall in the same calendar week (Monday to Sunday), whatever the source or language. Each outbreak shows how many reports and sources it has, and the report whose headline names the disease is shown first. The map shading and the *Outbreaks mapped* figure count outbreaks; alerts count reports (see Dashboard).
+
 ## Dashboard
 
 `streamlit run app.py` opens it at http://localhost:8501.
@@ -321,6 +358,31 @@ The full write-up is in [`evaluation/REPORT.md`](evaluation/REPORT.md). 120 Engl
 | State / district | 96% / 81% |
 
 Concrete disease-control actions (a dengue ward, fines for mosquito breeding, an anti-rabies drive) count as relevant even without case numbers. A second set of 60 articles, labelled for location only, gives 95% for state and 92% for district. The report lists every disagreement.
+
+## Current status
+
+As of 30 November 2026 the system runs on a single computer (it has not been deployed to a server yet). Data collected so far:
+
+| | |
+|---|---|
+| Articles stored (published 9 September – 30 November 2026) | 3,486 |
+| Relevant outbreak reports | 1,629 (1,056 translated from Indian languages, 573 in English) |
+| Outbreaks on the map | 1,024, in 268 districts of 30 states and union territories |
+| Sources that have supplied articles | 131 (28 English, 103 Indian-language) |
+| Official IDSP records | 681 (weeks 23–38 of 2026) |
+
+Hindi sites supply the most reports (820 relevant), followed by English, Marathi and Tamil.
+
+Typical run times on a laptop (no GPU):
+
+| Run | What it reads | Time |
+|---|---|---|
+| *Refresh now* (quick) | feeds and news sitemaps since the last run, new IDSP weeks | 1–3 minutes |
+| Scheduled run (every 30 minutes) | the same, plus topic pages every 3 hours | 2–15 minutes, depending on topic pages and articles to translate |
+| Catch-up (after more than 36 hours off) | also the archive sitemaps back to the last run | about 20–25 minutes |
+| First run / backfill | 45 days of every source | several hours |
+
+Translation is the slowest step, at 10–20 seconds per Indian-language article.
 
 ## Data
 
@@ -430,7 +492,7 @@ models/                    translation model (downloaded, not in git)
 
 This is a prototype that reads public news. It shows what the news reports, not confirmed outbreaks or case numbers, and every report should be checked against official IDSP data before any action is taken.
 
-Coverage depends on what the news covers. Sources are in English and 12 Indian languages; languages such as Nepali, Khasi and Mizo are not covered yet, and some smaller states and union territories have had no outbreak news in the period collected (as of 24 November 2026: Andaman and Nicobar Islands, Dadra and Nagar Haveli and Daman and Diu, Ladakh, Lakshadweep, Meghalaya, Sikkim). The dashboard's *About the data* tab lists them from the current data. A place with no reports on the map is not necessarily free of disease.
+Coverage depends on what the news covers. Sources are in English and 12 Indian languages; languages such as Nepali, Khasi and Mizo are not covered yet, and some smaller states and union territories have had no outbreak news in the period collected (as of 30 November 2026: Andaman and Nicobar Islands, Dadra and Nagar Haveli and Daman and Diu, Ladakh, Lakshadweep, Meghalaya, Sikkim). The dashboard's *About the data* tab lists them from the current data. A place with no reports on the map is not necessarily free of disease.
 
 ## Known limitations
 
