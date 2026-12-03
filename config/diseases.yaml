@@ -812,11 +812,12 @@ diseases:
     keywords: ["mystery illness", "mysterious illness", "mystery disease", "mysterious disease", "unknown disease",
                "unidentified disease", "unexplained illness", "unexplained deaths", "mysterious deaths",
                "mystery deaths", "Guillain-Barre syndrome", "Guillain-Barré syndrome", "GBS cases",
+               "GBS case|patient|patients|death|deaths|infection|outbreak",
                "hand, foot and mouth disease", "hand foot and mouth disease", "hand-foot-mouth disease"]
     search_terms: ["mysterious disease"]
     native_keywords:
-      hi: ["रहस्यमयी बीमारी", "अज्ञात बीमारी"]
-      mr: ["अज्ञात आजार"]
+      hi: ["रहस्यमयी बीमारी", "अज्ञात बीमारी", "जीबीएस", "गिलियन बैरे"]
+      mr: ["अज्ञात आजार", "जीबीएस", "गुइलेन बॅरे"]
       bn: ["অজানা রোগ"]
       te: ["అంతుచిక్కని వ్యాధి"]
       ta: ["மர்ம நோய்"]

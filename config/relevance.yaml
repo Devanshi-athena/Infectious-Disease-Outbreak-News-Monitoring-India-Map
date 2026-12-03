@@ -197,6 +197,15 @@ awareness:
   - should know
   - know about
   - all you need to know
+  # Programme and school activities about a disease, not cases of it.
+  - contest
+  - competition
+  - quiz
+  - review meeting
+  - certificate*
+  - award*
+  - champion*
+  - workshop
 
 # Signs the report is about the past (checked in the headline only; a past year in the headline
 # also counts, unless the lead marks the report as current).
