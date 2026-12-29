@@ -5,7 +5,7 @@ name: Collect
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # every 30 minutes, off the busy :00 and :30 (GitHub delays or drops those)
+    - cron: "5,35 * * * *"   # every 30 minutes, off the busy :00 and :30 (GitHub delays or drops those)
   workflow_dispatch:
     inputs:
       quick:
