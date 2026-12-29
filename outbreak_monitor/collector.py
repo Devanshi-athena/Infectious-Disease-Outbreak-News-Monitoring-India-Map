@@ -88,8 +88,8 @@ CONFIG_FILES = KEYWORD_FILES + (CONFIG_DIR / "relevance.yaml", CONFIG_DIR / "loc
 
 def _digest(paths) -> str:
     digest = hashlib.sha256()
-    for path in paths:
-        digest.update(path.read_bytes())
+    for path in paths:   # line endings ignored: the same files on Windows (CRLF) and Linux (LF) match
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return digest.hexdigest()[:32]
 
 
