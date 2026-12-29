@@ -4,6 +4,7 @@ All datetimes are stored as naive UTC.
 """
 
 import os
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -196,8 +197,13 @@ def get_session_factory(db_url: str | None = None) -> sessionmaker:
     url = db_url or env_url or f"sqlite:///{DEFAULT_DB_PATH}"
     if db_url is None and not env_url:
         DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connect_args = {"timeout": SQLITE_LOCK_TIMEOUT_SECONDS} if url.startswith("sqlite") else {}
-    engine = create_engine(url, connect_args=connect_args)
+    # Hosted PostgreSQL (e.g. Neon) gives "postgresql://..." URLs; SQLAlchemy needs the driver named
+    url = re.sub(r"^postgres(?:ql)?://", "postgresql+psycopg://", url)
+    if url.startswith("sqlite"):
+        engine = create_engine(url, connect_args={"timeout": SQLITE_LOCK_TIMEOUT_SECONDS})
+    else:   # a hosted server closes idle connections: check each one before use. No prepared statements, which
+        # a connection pooler in front of the database (e.g. Neon's) may not keep between transactions.
+        engine = create_engine(url, pool_pre_ping=True, pool_recycle=300, connect_args={"prepare_threshold": None})
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
     factory = sessionmaker(engine)

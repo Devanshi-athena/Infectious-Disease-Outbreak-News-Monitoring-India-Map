@@ -80,6 +80,7 @@ LISTING_OVERLAP = timedelta(hours=6)   # sitemap entries are listed from this lo
 KEYWORD_PAGE_INTERVAL = timedelta(hours=3)  # a keyword page's first page is read at most this often
 STALE_AFTER = timedelta(minutes=30)   # a "running" run with no heartbeat for this long has died
 HEARTBEAT_SECONDS = 60                 # how often a run says it is alive
+MAX_URL_LENGTH = 2000                  # longest URL the database stores (articles.article_url)
 KEYWORD_FILES = (CONFIG_DIR / "diseases.yaml",)
 CONFIG_FILES = KEYWORD_FILES + (CONFIG_DIR / "relevance.yaml", CONFIG_DIR / "locations.yaml", CONFIG_DIR / "lgd.yaml",
                                 INDIA_FILE, FOREIGN_FILE, LGD_NEW_DISTRICTS_FILE)
@@ -273,8 +274,9 @@ class _Run:
 
     @staticmethod
     def _canonical(source: Source, link: str, canonical: str | None) -> str:
-        """The page's canonical URL, unless it points off-site or at a non-article page."""
-        if not canonical or not source.owns(urlsplit(canonical).netloc):
+        """The page's canonical URL, unless it points off-site or at a non-article page, or is longer than the
+        database allows (a few sites put the whole headline and tracking codes in it)."""
+        if not canonical or not source.owns(urlsplit(canonical).netloc) or len(canonical) > MAX_URL_LENGTH:
             return link
         if source.article_pattern:
             pattern = re.compile(source.article_pattern)
@@ -433,7 +435,10 @@ def collect(session_factory=None, sources=None, disease_config=None, backfill: b
         log.info("Starting %s run (articles since %s UTC, %d listings in depth, %d keyword pages read recently "
                  "left out)", mode, cutoff.strftime("%Y-%m-%d %H:%M"), len(deep), len(skip))
 
-        def heartbeat():
+        def heartbeat(every: int = 0):
+            """Record that the run is alive; with `every`, only if the last record is that many seconds old."""
+            if every and (utcnow() - run_record.heartbeat_at).total_seconds() < every:
+                return
             run_record.heartbeat_at = utcnow()
             session.commit()
 
@@ -465,6 +470,9 @@ def collect(session_factory=None, sources=None, disease_config=None, backfill: b
                 done, _ = wait(pending, timeout=HEARTBEAT_SECONDS, return_when=FIRST_COMPLETED)
                 heartbeat()
                 for future in done:
+                    # Many sites can finish at once (e.g. when every download is done) and storing and
+                    # translating them all takes long, so the run also says it is alive between sites
+                    heartbeat(every=HEARTBEAT_SECONDS)
                     stage, source = pending.pop(future)
                     if stage == "discovered":
                         found = future.result()

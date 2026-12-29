@@ -7,12 +7,16 @@ import base64
 import html
 import logging
 import math
+import os
 import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import altair as alt
+import requests
 import streamlit as st
+from sqlalchemy import select
 from streamlit_folium import st_folium
 
 from outbreak_monitor.config import load_disease_config
@@ -24,7 +28,7 @@ from outbreak_monitor.dashboard_data import (BASELINE_WEEKS, EVENT_COLOURS, EVEN
                                              official_state_disease_table, options,
                                              reports_by_state, save_reviews, state_disease_table,
                                              outbreak_alerts, outbreak_events, summary, to_ist, event_text)
-from outbreak_monitor.db import get_session_factory
+from outbreak_monitor.db import CollectionRun, get_session_factory, utcnow
 from outbreak_monitor.lgd import load as load_lgd
 from outbreak_monitor.map_view import (MODES, alert_districts, boundary_of, build_map, district_counts,
                                        news_items, official_items, state_bounds)
@@ -188,6 +192,32 @@ def refresh_running() -> bool:
     return job["thread"] is not None and job["thread"].is_alive()
 
 
+# On the hosted dashboard, collection runs in GitHub Actions (.github/workflows/collect.yml), not on the
+# dashboard's own server: "Refresh now" starts that workflow and waits for its run to appear in the database.
+DISPATCH_TOKEN = os.environ.get("GITHUB_DISPATCH_TOKEN")
+DISPATCH_REPO = os.environ.get("GITHUB_REPO", "Devanshi-athena/Infectious-Disease-Outbreak-News-Monitoring-India-Map")
+DISPATCH_WORKFLOW = "collect.yml"
+REMOTE_REFRESH_TIMEOUT = timedelta(minutes=45)
+
+
+def run_on_github() -> dict:
+    """Start a quick collection in GitHub Actions and wait until a run started after it has finished."""
+    requested = utcnow()
+    response = requests.post(
+        f"https://api.github.com/repos/{DISPATCH_REPO}/actions/workflows/{DISPATCH_WORKFLOW}/dispatches",
+        headers={"Authorization": f"Bearer {DISPATCH_TOKEN}", "Accept": "application/vnd.github+json"},
+        json={"ref": "main", "inputs": {"quick": "true"}}, timeout=30)
+    response.raise_for_status()
+    while utcnow() - requested < REMOTE_REFRESH_TIMEOUT:
+        time.sleep(15)
+        with factory() as session:
+            run = session.scalars(select(CollectionRun).where(CollectionRun.started_at >= requested)
+                                  .order_by(CollectionRun.run_id).limit(1)).first()
+            if run is not None and run.finished_at is not None:
+                return {"status": run.status, "new": (run.stats or {}).get("new", 0)}
+    return {"status": "failed", "new": 0, "error": "no finished run from GitHub Actions after 45 minutes"}
+
+
 def start_refresh():
     """A quick run (feeds and news sitemaps since the last run) in a background thread, so the dashboard stays
     usable. A second click while it runs does nothing; a scheduled run already in progress makes it skip."""
@@ -195,8 +225,11 @@ def start_refresh():
 
     def work():
         try:
-            from outbreak_monitor.collector import run_and_report  # heavy imports only when refreshing
-            job["result"] = run_and_report(factory, quick=True)
+            if DISPATCH_TOKEN:
+                job["result"] = run_on_github()
+            else:
+                from outbreak_monitor.collector import run_and_report  # heavy imports only when refreshing
+                job["result"] = run_and_report(factory, quick=True)
         except Exception as exc:  # shown in the sidebar
             logging.getLogger(__name__).exception("Refresh now failed")
             job["result"] = {"status": "failed", "new": 0, "error": f"{type(exc).__name__}: {exc}"}
@@ -224,8 +257,9 @@ def refresh_panel():
         start_refresh()
         running = True
     if running:
-        st.info(f"Collecting new articles (started {job['started']:%H:%M}). You can keep using the dashboard; "
-                "it updates when the refresh is done.", icon=":material/sync:")
+        where = " on GitHub, usually 5–10 minutes" if DISPATCH_TOKEN else ""
+        st.info(f"Collecting new articles{where} (started {job['started']:%H:%M}). You can keep using the "
+                "dashboard; it updates when the refresh is done.", icon=":material/sync:")
         return
     result = job["result"]
     if st.session_state["refresh_seen"] != job["done_id"]:   # a run finished after this page loaded its data

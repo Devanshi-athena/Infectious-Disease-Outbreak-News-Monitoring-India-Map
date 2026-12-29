@@ -1,0 +1,60 @@
+# Collection for the hosted dashboard: every 30 minutes, and on request from its "Refresh now" button.
+# Articles go into the database in the OUTBREAK_DB_URL secret; the translation model is downloaded once (with the
+# HF_TOKEN secret) and then kept in the Actions cache.
+name: Collect
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: "Quick run: feeds and news sitemaps since the last run (as Refresh now)"
+        type: boolean
+        default: false
+
+# One collection at a time; a run requested meanwhile waits for the current one
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      OUTBREAK_DB_URL: ${{ secrets.OUTBREAK_DB_URL }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Translation model (cached)
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: indictrans2-indic-en-dist-200M-v1
+
+      - name: Download the translation model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: python -m outbreak_monitor.translate --download
+
+      - name: Collect
+        run: |
+          if [ "${{ inputs.quick }}" = "true" ]; then
+            python -m outbreak_monitor.collector --quick
+          else
+            python -m outbreak_monitor.collector
+          fi

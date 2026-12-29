@@ -91,6 +91,20 @@ This starts two containers from the same image: the dashboard and the scheduled 
 
 The Docker setup has not been tested on a machine with Docker yet.
 
+### Hosted trial (free services)
+
+For the trial, the system also runs online on free services, with every feature of the local version:
+
+| Part | Runs on | Files |
+|---|---|---|
+| Collection and translation, every 30 minutes and on *Refresh now* | GitHub Actions (the translation model is kept in the Actions cache) | `.github/workflows/collect.yml` |
+| Database | Neon (hosted PostgreSQL, free plan) | `OUTBREAK_DB_URL` |
+| Dashboard, private, viewers invited by email | Streamlit Community Cloud | `deploy/streamlit_app.py`, `deploy/requirements.txt` |
+
+Settings are kept as secrets, never in the code: `OUTBREAK_DB_URL` and `HF_TOKEN` in the GitHub repository (Settings → Secrets and variables → Actions), and `OUTBREAK_DB_URL` and `GITHUB_DISPATCH_TOKEN` (a token allowed to start the workflow) in the Streamlit app's settings. On the hosted dashboard, *Refresh now* starts the workflow and shows the new articles when its run is done, usually after 5–10 minutes. The local database was copied once with `python -m outbreak_monitor.copy_db`, which reads `OUTBREAK_DB_URL` from the environment or a `.env` file.
+
+Limits of the free services: the dashboard sleeps after 12 hours without visitors and takes about a minute to wake; scheduled runs can start a few minutes late, and GitHub pauses them after 60 days without activity in the repository; the database is in Singapore (the free plan has no region in India). This setup is meant for the trial; a production system would run on a single server in India (see Docker above).
+
 ## Diseases monitored
 
 The list follows the **Integrated Disease Surveillance Programme (IDSP)**: the conditions on the IHIP reporting forms S (syndromic), P (presumptive) and L (laboratory-confirmed) and in the IDSP case definitions of 2024 (NCDC; the copies used are published on [NHM Himachal Pradesh's IDSP page](https://nhm.hp.gov.in/idsp/reporting-format)). Each condition has a stable code and a note of where it is on the IDSP list, with alternative names and spellings in English and the 12 Indian languages, in `config/diseases.yaml`:
@@ -459,6 +473,7 @@ outbreak_monitor/
   boundaries.py            state and district boundaries, matched to LGD codes
   map_view.py              the India map: base map, district shading, borders, labels, report dots
   export_samples.py        sample records and schema
+  copy_db.py               copies the local database into a hosted one
   config.py                reads the YAML configuration
   db.py                    database tables (SQLAlchemy)
   fetch.py                 HTTP requests: rate limit, retries, robots.txt
@@ -471,6 +486,8 @@ evaluation/                evaluation report, labels and scripts
 samples/                   example records and database schema
 tests/                     pytest tests
 Dockerfile, docker-compose.yml
+deploy/                    hosted dashboard entry point and its packages (Streamlit Community Cloud)
+.github/workflows/         scheduled collection in GitHub Actions
 data/                      database and logs (not in git)
 models/                    translation model (downloaded, not in git)
 ```
