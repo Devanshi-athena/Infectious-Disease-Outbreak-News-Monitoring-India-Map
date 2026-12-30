@@ -103,7 +103,9 @@ For the trial, the system also runs online on free services, with every feature 
 
 Settings are kept as secrets, never in the code: `OUTBREAK_DB_URL` and `HF_TOKEN` in the GitHub repository (Settings → Secrets and variables → Actions), and `OUTBREAK_DB_URL` and `GITHUB_DISPATCH_TOKEN` (a token allowed to start the workflow) in the Streamlit app's settings. On the hosted dashboard, *Refresh now* starts the workflow and shows the new articles when its run is done, usually after 5–10 minutes. The local database was copied once with `python -m outbreak_monitor.copy_db`, which reads `OUTBREAK_DB_URL` from the environment or a `.env` file.
 
-Limits of the free services: the dashboard sleeps after 12 hours without visitors and takes about a minute to wake; scheduled runs can start a few minutes late, and GitHub pauses them after 60 days without activity in the repository; the database is in Singapore (the free plan has no region in India). This setup is meant for the trial; a production system would run on a single server in India (see Docker above).
+GitHub starts scheduled workflows only when it has capacity and drops many triggers, so the workflow is triggered every 5 minutes and a short first job lets a collection start only when the last one began at least 25 minutes ago; runs started by hand or by *Refresh now* always collect.
+
+Limits of the free services: the dashboard sleeps after 12 hours without visitors and takes about a minute to wake; scheduled runs can still start late when GitHub skips several triggers in a row, and GitHub pauses them after 60 days without activity in the repository; the database is in Singapore (the free plan has no region in India). This setup is meant for the trial; a production system would run on a single server in India (see Docker above).
 
 ## Diseases monitored
 

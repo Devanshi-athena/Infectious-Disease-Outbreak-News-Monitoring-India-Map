@@ -1,11 +1,15 @@
 # Collection for the hosted dashboard: every 30 minutes, and on request from its "Refresh now" button.
 # Articles go into the database in the OUTBREAK_DB_URL secret; the translation model is downloaded once (with the
 # HF_TOKEN secret) and then kept in the Actions cache.
+#
+# GitHub starts scheduled workflows only when it has capacity and drops many of the triggers, so the schedule
+# fires every 5 minutes and the "due" job lets a collection start only when the last one began at least
+# 25 minutes ago. Runs started by hand or by "Refresh now" always collect.
 name: Collect
 
 on:
   schedule:
-    - cron: "5,35 * * * *"   # every 30 minutes, off the busy :00 and :30 (GitHub delays or drops those)
+    - cron: "1-59/5 * * * *"   # :01, :06, :11 ... (off the busy :00 and :30)
   workflow_dispatch:
     inputs:
       quick:
@@ -13,18 +17,53 @@ on:
         type: boolean
         default: false
 
-# One collection at a time; a run requested meanwhile waits for the current one
-concurrency:
-  group: collect
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/setup-python@v5
+        if: github.event_name == 'schedule'
+        with:
+          python-version: "3.12"
+
+      - name: Is a collection due?
+        id: check
+        env:
+          OUTBREAK_DB_URL: ${{ secrets.OUTBREAK_DB_URL }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          pip install -q "psycopg[binary]==3.2.13"
+          python - <<'EOF'
+          import datetime, os, psycopg
+          with psycopg.connect(os.environ["OUTBREAK_DB_URL"], prepare_threshold=None) as conn:
+              last = conn.execute("SELECT max(started_at) FROM collection_runs "
+                                  "WHERE status <> 'skipped' AND mode <> 'reprocess'").fetchone()[0]
+          minutes = (datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - last).total_seconds() / 60 \
+              if last else None
+          due = minutes is None or minutes >= 25
+          print(f"Last collection started {minutes:.0f} minutes ago" if minutes is not None else "No collection yet",
+                "-> collecting" if due else "-> not due yet")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"run={'true' if due else 'false'}\n")
+          EOF
+
   collect:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 360   # GitHub's maximum; normal runs take 5-20 minutes, a catch-up after a long gap more
+    # One collection at a time; a run requested meanwhile waits for the current one
+    concurrency:
+      group: collect
+      cancel-in-progress: false
     env:
       OUTBREAK_DB_URL: ${{ secrets.OUTBREAK_DB_URL }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
